@@ -16,7 +16,7 @@ Compare two CSV exports in your browser. The interface is in Simplified Chinese.
 
 ## Input
 
-Use UTF-8 files separated by commas, semicolons, tabs or pipes up to 5 MiB each with unique headers named `id` and `amount`. Each input is detected independently from the first line. Choose a separator manually for unusual headers. Export is always comma-separated. Other columns are ignored. Use one currency and signed decimal amounts with up to 30 integer digits and two fractional digits. Outer whitespace is trimmed. Import IDs as text in spreadsheet apps to keep leading zeros. Formula-like exported text receives an apostrophe. The preview shows up to 200 IDs. Check exceptions against the source records before acting on them.
+Use UTF-8 or BOM-marked UTF-16 (LE or BE) files separated by commas, semicolons, tabs or pipes up to 5 MiB each with unique headers named `id` and `amount`. Each input is detected independently from the first line. Choose a separator manually for unusual headers. Encoding is detected separately for each file. Without a BOM, input must be UTF-8. Export is always comma-separated UTF-8 with BOM. Other columns are ignored. Use one currency and signed decimal amounts with up to 30 integer digits and two fractional digits. Outer whitespace is trimmed. Import IDs as text in spreadsheet apps to keep leading zeros. Formula-like exported text receives an apostrophe. The preview shows up to 200 IDs. Check exceptions against the source records before acting on them.
 
 ## Custom work · 定制服务
 

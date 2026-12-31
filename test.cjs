@@ -1,6 +1,6 @@
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const src=fs.readFileSync(process.argv[2],'utf8').split('<script>')[1].split('let results=')[0];
-const {parse,cents,reconcile,quote}=new Function(src+';return {parse,cents,reconcile,quote}')();
+const {parse,cents,reconcile,quote,decodeCSV}=new Function(src+';return {parse,cents,reconcile,quote,decodeCSV}')();
 const check=(a,b)=>reconcile(parse('id,amount\n'+a),parse('id,amount\n'+b));
 assert.equal(cents('-0.05'),-5n);
 assert.equal(cents('9007199254740993.01'),900719925474099301n);
@@ -33,4 +33,13 @@ assert.equal(check('a,1','a,1')[0][3],'一致');
 assert.equal(reconcile(parse('id;amount\na;1'),parse('amount|id\n1.00|a'))[0][3],'一致');
 assert.throws(()=>parse('id;amount\na;1',','));
 assert.equal(parse('\nid;amount\na;2',';').get('a')[0],'2');
-console.log('31 checks passed');
+
+const sample='id,amount\r\n中😀,1.50';
+for (const bytes of [Buffer.from(sample), Buffer.from('\ufeff'+sample),Buffer.from('\ufeff'+sample,'utf16le'),Buffer.from('\ufeff'+sample,'utf16le').swap16()]){
+ const text=decodeCSV(bytes).text;
+ assert.equal(text,sample);
+ assert.equal(parse(text).get('中😀')[0],'1.50');
+}
+for(const bytes of [[255,254,0,0],[0,0,254,255],[255,254,1],[0xc3,0x28],[65,0],[254,255,216,0]])assert.throws(()=>decodeCSV(Uint8Array.from(bytes)));
+assert.throws(()=>decodeCSV(new Uint8Array(5242881)));
+console.log('46 checks passed');

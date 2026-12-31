@@ -4,7 +4,7 @@
 section>div{flex:1 1 300px;min-width:0}label{display:block}.opts{padding:10px 20px;font-size:14px;font-weight:400}select{font:inherit;color:inherit;margin-left:8px}</style>
 <header><span>◫ LEDGER PAIR</span><span>离线运行 · 文件不上传</span></header>
 <h1>订单和收款，逐笔核对</h1>
-两份 UTF-8 CSV 或 TSV 须有 <code>id,amount</code> 两列，可含其他列。请使用同一币种，金额最多两位小数，退款用负数。按编号一对一匹配，保留前导零。
+两份 CSV 或 TSV（UTF-8 或带 BOM 的 UTF-16） 须有 <code>id,amount</code> 两列，可含其他列。请使用同一币种，金额最多两位小数，退款用负数。按编号一对一匹配，保留前导零。
 <section><div><label>01　订单记录<input id="left" type="file" accept=".csv,.tsv,.txt"></label><label class="opts">分隔符 <select id="leftSep"><option value="">自动检测</option><option value=",">逗号</option><option value=";">分号</option><option value="tab">制表符</option><option value="|">竖线</option></select></label></div><div><label>02　收款记录<input id="right" type="file" accept=".csv,.tsv,.txt"></label><label class="opts">分隔符 <select id="rightSep"><option value="">自动检测</option><option value=",">逗号</option><option value=";">分号</option><option value="tab">制表符</option><option value="|">竖线</option></select></label></div></section>
 <button id="compare">开始核对</button><button id="demo" class="light">试用示例</button><button id="download" class="light" disabled>导出全部 CSV</button>
 <p role="status" id="note">选择两个文件，或先试用示例。</p><div style="overflow:auto"><table><thead><tr><th>编号</th><th>订单金额</th><th>收款金额</th><th>结果</th></tr></thead><tbody></tbody></table></div>
@@ -13,6 +13,37 @@ section>div{flex:1 1 300px;min-width:0}label{display:block}.opts{padding:10px 20
 'use strict';
 const $=s=>document.querySelector(s);
 const separators={',':'逗号',';':'分号','|':'竖线','\t':'制表符'};
+const LIMIT = 5 * 1024 * 1024;
+
+const BOMS = [
+  { bytes: [0xff, 0xfe, 0x00, 0x00], enc: 'utf-32le', label: 'UTF-32LE' },
+  { bytes: [0x00, 0x00, 0xfe, 0xff], enc: 'utf-32be', label: 'UTF-32BE' },
+  { bytes: [0xff, 0xfe], enc: 'utf-16le', label: 'UTF-16LE' },
+  { bytes: [0xfe, 0xff], enc: 'utf-16be', label: 'UTF-16BE' },
+  { bytes: [0xef, 0xbb, 0xbf], enc: 'utf-8', label: 'UTF-8' },
+];
+
+function detectBOM(bytes) {
+  for (const b of BOMS) {
+    if (bytes.length >= b.bytes.length &&
+        b.bytes.every((v, i) => bytes[i] === v)) {
+      return { ...b, offset: b.bytes.length };
+    }
+  }
+  return null;
+}
+
+function decodeCSV(bytes){
+ if(!(bytes instanceof Uint8Array)||bytes.length>LIMIT)throw Error('文件无效或超过 5 MiB');
+ const bom=detectBOM(bytes);
+ const encoding=bom?.enc??'utf-8';
+ if(encoding.startsWith('utf-32'))throw Error('不支持 UTF-32，请另存为 UTF-8');
+ let text;
+ try{text=new TextDecoder(encoding,{fatal:true}).decode(bytes)}
+ catch{throw Error('文件编码无效，请使用 UTF-8 或带 BOM 的 UTF-16')}
+ if(text.includes('\0'))throw Error('检测到空字符，请检查编码。UTF-16 文件需包含 BOM');
+ return {text,encoding};
+}
 function detect(s){
  const head=s.replace(/^\uFEFF/,'').split(/\r\n?|\n/,1)[0];
  const found=Object.keys(separators).filter(c=>{
@@ -71,6 +102,6 @@ function show(a,b,demo=false){
 }
 for(let el of document.querySelectorAll('input,select'))el.onchange=reset;
 $('#demo').onclick=()=>{reset();for(let el of document.querySelectorAll('input'))el.value='';show('id,amount\n001,10.00\n002,-2.75\n003,18\n004,12\n004,14\n005,5','id,amount\n001,10\n002,-2.75\n003,17.99\n004,26\n006,8',true);$('#note').prepend('示例　')};
-$('#compare').onclick=async()=>{reset();let t=version;try{let files=[$('#left').files[0],$('#right').files[0]];if(files.some(f=>!f||f.size>5242880))throw Error('请选择两份不超过 5 MiB 的 CSV');let strings=await Promise.all(files.map(async f=>new TextDecoder('utf-8',{fatal:true}).decode(await f.arrayBuffer())));if(t===version)show(...strings)}catch(e){if(t===version)$('#note').textContent=e.message}};
+$('#compare').onclick=async()=>{reset();let t=version;try{let files=[$('#left').files[0],$('#right').files[0]];if(files.some(f=>!f||f.size>5242880))throw Error('请选择两份不超过 5 MiB 的 CSV');let strings=await Promise.all(files.map(async f=>decodeCSV(new Uint8Array(await f.arrayBuffer())).text));if(t===version)show(...strings)}catch(e){if(t===version)$('#note').textContent=e.message}};
 $('#download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[['id','order','payment','status'],...results].map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='ledger-pair.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 </script></html>
