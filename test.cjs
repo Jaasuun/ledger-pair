@@ -1,6 +1,6 @@
 const fs=require('node:fs'), assert=require('node:assert/strict');
 const src=fs.readFileSync(process.argv[2],'utf8').split('<script>')[1].split('let results=')[0];
-const {parse,cents,reconcile,quote,decodeCSV}=new Function(src+';return {parse,cents,reconcile,quote,decodeCSV}')();
+const {parse,cents,reconcile,quote,decodeCSV,selectResults}=new Function(src+';return {parse,cents,reconcile,quote,decodeCSV,selectResults}')();
 const check=(a,b)=>reconcile(parse('id,amount\n'+a),parse('id,amount\n'+b));
 assert.equal(cents('-0.05'),-5n);
 assert.equal(cents('9007199254740993.01'),900719925474099301n);
@@ -48,4 +48,13 @@ assert.equal(decodeCSV(new Uint8Array(5242880).fill(65)).text.length,5242880);
 const orderText=decodeCSV(Buffer.from('\ufeffid;amount\r\n"00中;😀";1.00','utf16le').swap16()).text;
 const paymentText=decodeCSV(Buffer.from('amount|id\n1|00中;😀')).text;
 assert.deepEqual(reconcile(parse(orderText),parse(paymentText)),[['00中;😀','1.00','1','一致']]);
-console.log('50 checks passed');
+
+const many=Array.from({length:201},(_,i)=>[String(i),'1','1','一致']);
+const bad=['x','2','1','金额不符'];
+const mixed=Object.freeze([...many,bad,bad]);
+assert.deepEqual(selectResults(mixed,'exceptions'),[bad,bad]);
+assert.deepEqual(selectResults(mixed,'matched'),many);
+assert.notEqual(selectResults(mixed,'all'),mixed);
+assert.deepEqual(selectResults([],'exceptions'),[]);
+assert.throws(()=>selectResults(mixed,'invalid'));
+console.log('55 checks passed');

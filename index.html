@@ -6,9 +6,9 @@ section>div{flex:1 1 300px;min-width:0}label{display:block}.opts{padding:10px 20
 <h1>订单和收款，逐笔核对</h1>
 两份 CSV 或 TSV（UTF-8 或带 BOM 的 UTF-16） 须有 <code>id,amount</code> 两列，可含其他列。请使用同一币种，金额最多两位小数，退款用负数。按编号一对一匹配，保留前导零。
 <section><div><label>01　订单记录<input id="left" type="file" accept=".csv,.tsv,.txt"></label><label class="opts">分隔符 <select id="leftSep"><option value="">自动检测</option><option value=",">逗号</option><option value=";">分号</option><option value="tab">制表符</option><option value="|">竖线</option></select></label></div><div><label>02　收款记录<input id="right" type="file" accept=".csv,.tsv,.txt"></label><label class="opts">分隔符 <select id="rightSep"><option value="">自动检测</option><option value=",">逗号</option><option value=";">分号</option><option value="tab">制表符</option><option value="|">竖线</option></select></label></div></section>
-<button id="compare">开始核对</button><button id="demo" class="light">试用示例</button><button id="download" class="light" disabled>导出全部 CSV</button>
+<button id="compare">开始核对</button><button id="demo" class="light">试用示例</button><select id="scope" aria-label="预览和导出范围" disabled><option value="all">全部记录</option><option value="exceptions">仅需核查</option><option value="matched">仅一致</option></select> <button id="download" class="light" disabled>导出 CSV</button>
 <p role="status" id="note">选择两个文件，或先试用示例。</p><div style="overflow:auto"><table><thead><tr><th>编号</th><th>订单金额</th><th>收款金额</th><th>结果</th></tr></thead><tbody></tbody></table></div>
-<small>每份最多 5 MiB，预览优先显示异常，最多 200 行。重复编号按原顺序列出，不自动合并。导出时为可能触发表格公式的文本加单引号。请以文本格式导入编号列以保留前导零。</small>
+<small>每份最多 5 MiB，预览最多 200 行，导出包含所选范围内的全部记录。重复编号按原顺序列出，不自动合并。导出时为可能触发表格公式的文本加单引号。请以文本格式导入编号列以保留前导零。</small>
 <script>
 'use strict';
 const $=s=>document.querySelector(s);
@@ -89,19 +89,31 @@ function reconcile(a,b){
  return out.sort((a,b)=>Number(a[3]==='一致')-Number(b[3]==='一致'))
 }
 function quote(v,i){if(/^[=+@\-＝＋＠－]/.test(v)&&!(i>0&&cents(v)!==null))v="'"+v;return '"'+v.replaceAll('"','""')+'"'}
-let results=[],version=0;
-function reset(){version++;results=[];$('tbody').replaceChildren();$('#download').disabled=true;$('#note').textContent='请开始核对。'}
+function selectResults(rows,mode){
+ if(!['all','exceptions','matched'].includes(mode))throw new RangeError('Invalid scope');
+ return rows.filter(row=>mode==='all'||(row[3]==='一致')===(mode==='matched'))
+}
+let results=[],version=0,selected=[];
+const scope=$('#scope');
+function reset(){version++;results=[];selected=[];scope.value='all';scope.disabled=true;$('#download').textContent='导出 CSV';$('tbody').replaceChildren();$('#download').disabled=true;$('#note').textContent='请开始核对。'}
 function show(a,b,demo=false){
  const select=(id,s)=>{let v=demo?',':$(id).value;return v==='tab'?'\t':v||detect(s)};
  let l=select('#leftSep',a),r=select('#rightSep',b);
  results=reconcile(parse(a,l),parse(b,r));
  let n=results.filter(x=>x[3]!=='一致').length;
  $('#note').textContent='共 '+results.length+' 个编号　·　一致 '+(results.length-n)+'　·　需核查 '+n+'　|　订单用'+separators[l]+'，收款用'+separators[r];
- for(let row of results.slice(0,200)){let tr=$('tbody').insertRow();if(row[3]!=='一致')tr.className='bad';for(let v of row)tr.insertCell().textContent=v}
- $('#download').disabled=!results.length
+ scope.disabled=!results.length;render()
+}
+function render(){
+ selected=selectResults(results,scope.value);
+ $('tbody').replaceChildren();
+ $('#download').textContent='导出 CSV（'+selected.length+' 条）';
+ for(let row of selected.slice(0,200)){let tr=$('tbody').insertRow();if(row[3]!=='一致')tr.className='bad';for(let v of row)tr.insertCell().textContent=v}
+ $('#download').disabled=!selected.length
 }
 for(let el of document.querySelectorAll('input,select'))el.onchange=reset;
+scope.onchange=render;
 $('#demo').onclick=()=>{reset();for(let el of document.querySelectorAll('input'))el.value='';show('id,amount\n001,10.00\n002,-2.75\n003,18\n004,12\n004,14\n005,5','id,amount\n001,10\n002,-2.75\n003,17.99\n004,26\n006,8',true);$('#note').prepend('示例　')};
 $('#compare').onclick=async()=>{reset();let t=version;try{let files=[$('#left').files[0],$('#right').files[0]];if(files.some(f=>!f||f.size>5242880))throw Error('请选择两份不超过 5 MiB 的 CSV');let strings=await Promise.all(files.map(async f=>decodeCSV(new Uint8Array(await f.arrayBuffer())).text));if(t===version)show(...strings)}catch(e){if(t===version)$('#note').textContent=e.message}};
-$('#download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[['id','order','payment','status'],...results].map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='ledger-pair.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
+$('#download').onclick=()=>{let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\uFEFF'+[['id','order','payment','status'],...selected].map(row=>row.map(quote).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download='ledger-pair-'+scope.value+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)};
 </script></html>
