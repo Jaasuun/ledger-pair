@@ -42,4 +42,10 @@ for (const bytes of [Buffer.from(sample), Buffer.from('\ufeff'+sample),Buffer.fr
 }
 for(const bytes of [[255,254,0,0],[0,0,254,255],[255,254,1],[0xc3,0x28],[65,0],[254,255,216,0]])assert.throws(()=>decodeCSV(Uint8Array.from(bytes)));
 assert.throws(()=>decodeCSV(new Uint8Array(5242881)));
-console.log('46 checks passed');
+assert.throws(()=>decodeCSV(Uint8Array.of(0xed,0xa0,0x80)));
+assert.throws(()=>decodeCSV(Uint8Array.of(0xff,0xfe,0x00,0xdc)));
+assert.equal(decodeCSV(new Uint8Array(5242880).fill(65)).text.length,5242880);
+const orderText=decodeCSV(Buffer.from('\ufeffid;amount\r\n"00中;😀";1.00','utf16le').swap16()).text;
+const paymentText=decodeCSV(Buffer.from('amount|id\n1|00中;😀')).text;
+assert.deepEqual(reconcile(parse(orderText),parse(paymentText)),[['00中;😀','1.00','1','一致']]);
+console.log('50 checks passed');
