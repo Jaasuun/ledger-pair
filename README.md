@@ -4,7 +4,7 @@ Compare two CSV exports in your browser. The interface is in Simplified Chinese.
 
 **[Download the single HTML file](https://github.com/Jaasuun/ledger-pair/releases/latest/download/ledger-pair.html)** and open it locally. Click **试用示例** for a demo, or select orders on the left and payments on the right. Click **开始核对** to compare and **导出全部 CSV** to export.
 
-下载 HTML 后在浏览器打开，左右分别选择订单和收款 CSV。可先点「试用示例」。示例结果为 6 个编号，2 个一致，4 个需核查。
+下载 HTML 后在浏览器打开，左右分别选择订单和收款文件。支持逗号、分号、制表符和竖线，两份文件可用不同分隔符。自动检测依赖首行表头，也可分别手动选择。可先点「试用示例」。示例结果为 6 个编号，2 个一致，4 个需核查。
 
 | ID | Example outcome |
 |---|---|
@@ -16,7 +16,7 @@ Compare two CSV exports in your browser. The interface is in Simplified Chinese.
 
 ## Input
 
-Use UTF-8 comma-separated files up to 5 MiB each with unique headers named `id` and `amount`. Other columns are ignored. Use one currency and signed decimal amounts with up to 30 integer digits and two fractional digits. Outer whitespace is trimmed. Import IDs as text in spreadsheet apps to keep leading zeros. Formula-like exported text receives an apostrophe. The preview shows up to 200 IDs. Check exceptions against the source records before acting on them.
+Use UTF-8 files separated by commas, semicolons, tabs or pipes up to 5 MiB each with unique headers named `id` and `amount`. Each input is detected independently from the first line. Choose a separator manually for unusual headers. Export is always comma-separated. Other columns are ignored. Use one currency and signed decimal amounts with up to 30 integer digits and two fractional digits. Outer whitespace is trimmed. Import IDs as text in spreadsheet apps to keep leading zeros. Formula-like exported text receives an apostrophe. The preview shows up to 200 IDs. Check exceptions against the source records before acting on them.
 
 ## Custom work · 定制服务
 
