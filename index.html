@@ -65,10 +65,22 @@ function parse(s,sep=detect(s)){
   else v+=c;
  }
  if(q)throw Error('引号未闭合');
- let h=(rows.shift()||[]).map(x=>x.toLowerCase());
- for(let k of ['id','amount'])if(h.indexOf(k)<0||h.indexOf(k)!==h.lastIndexOf(k))throw Error('表头需包含唯一的 id 和 amount');
- let m=new Map();
- for(let a of rows){let id=a[h.indexOf('id')];if(!id||a.length!==h.length)throw Error('编号为空或列数错误，请检查 '+(id||'空编号'));if(!m.has(id))m.set(id,[]);m.get(id).push(a[h.indexOf('amount')])}
+ const h=(rows.shift()||[]).map(x=>x.toLowerCase());
+ const invalid=['id','amount'].filter(k=>h.indexOf(k)<0||h.indexOf(k)!==h.lastIndexOf(k));
+ if(invalid.length)throw Error('第 1 条记录（表头）缺少或重复 '+invalid.join('、'));
+ const m=new Map(),key=h.indexOf('id'),amount=h.indexOf('amount'),issues=[];
+ let count=0;
+ for(const [i,a] of rows.entries()){
+  const id=a[key];
+  if(a.length!==h.length||!id){
+   count++;
+   if(issues.length<5)issues.push('第 '+(i+2)+' 条记录'+(a.length!==h.length?'应有 '+h.length+' 列，实际 '+a.length+' 列':'编号为空'));
+   continue
+  }
+  if(!m.has(id))m.set(id,[]);
+  m.get(id).push(a[amount])
+ }
+ if(count)throw Error('共 '+count+' 条异常记录（含表头编号，忽略空行）　'+issues.join('；')+(count>5?'（仅显示前 5 条）':''));
  return m
 }
 function cents(s){
@@ -98,8 +110,14 @@ const scope=$('#scope');
 function reset(){version++;results=[];selected=[];scope.value='all';scope.disabled=true;$('#download').textContent='导出 CSV';$('tbody').replaceChildren();$('#download').disabled=true;$('#note').textContent='请开始核对。'}
 function show(a,b,demo=false){
  const select=(id,s)=>{let v=demo?',':$(id).value;return v==='tab'?'\t':v||detect(s)};
- let l=select('#leftSep',a),r=select('#rightSep',b);
- results=reconcile(parse(a,l),parse(b,r));
+ const errors=[];
+ function read(label,id,text){
+  try{const sep=select(id,text);return [parse(text,sep),sep]}
+  catch(e){errors.push(label+'文件：'+e.message);return []}
+ }
+ const [orders,l]=read('订单','#leftSep',a),[payments,r]=read('收款','#rightSep',b);
+ if(errors.length)throw Error(errors.join('　|　'));
+ results=reconcile(orders,payments);
  let n=results.filter(x=>x[3]!=='一致').length;
  $('#note').textContent='共 '+results.length+' 个编号　·　一致 '+(results.length-n)+'　·　需核查 '+n+'　|　订单用'+separators[l]+'，收款用'+separators[r];
  scope.disabled=!results.length;render()

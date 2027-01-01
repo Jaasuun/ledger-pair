@@ -57,4 +57,10 @@ assert.deepEqual(selectResults(mixed,'matched'),many);
 assert.notEqual(selectResults(mixed,'all'),mixed);
 assert.deepEqual(selectResults([],'exceptions'),[]);
 assert.throws(()=>selectResults(mixed,'invalid'));
-console.log('55 checks passed');
+
+assert.throws(()=>parse('id,amount\n,5\nX,1,extra'),/共 2 .*第 2 .*编号为空.*第 3 .*实际 3 列/);
+assert.throws(()=>parse('id,amount\n\n"a\nb",4\nX'),/第 3 条记录/);
+assert.throws(()=>parse('id,amount\n'+',0\n'.repeat(6)),/共 6 .*仅显示前 5 条/);
+assert.throws(()=>parse('ID,id,amount',','),/重复 id/);
+assert.equal(parse('Amount,ID\n1,0002').get('0002')[0],'1');
+console.log('60 checks passed');
